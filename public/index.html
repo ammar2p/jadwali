@@ -134,7 +134,9 @@ header button{background:var(--card)}
 #aib{position:fixed;left:16px;bottom:96px;z-index:6;width:52px;height:52px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--red);color:var(--onred);display:grid;place-items:center;box-shadow:0 6px 18px #0008;cursor:pointer}#aib[hidden]{display:none}#aib:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 body.aion>main>div:not(#v-today):not(#msheets):not(#shade){padding-bottom:156px}
 #ailog{display:grid;gap:10px;margin:4px 0 14px}#ailog:empty{display:none}.aim{margin:0;white-space:pre-line;overflow-wrap:anywhere;border-radius:16px;padding:10px 14px;max-width:min(90%,62ch);line-height:1.65}.aim.u{background:var(--hl);color:var(--onhl);justify-self:start}.aim.a{background:var(--sh2);justify-self:end}.aim.wait{color:var(--soft)}
-body.nlb nav{padding-bottom:62px}body.nlb #v-today{padding-bottom:126px;min-height:632px}body.nlb>main>div:not(#v-today):not(#msheets):not(#shade){padding-bottom:140px}body.nlb.aion>main>div:not(#v-today):not(#msheets):not(#shade){padding-bottom:212px}body.nlb .sheet{padding-bottom:74px}body.nlb #onb{padding-bottom:84px}
+body.nlb{--top:calc(67px + env(safe-area-inset-top,0px))}body.nlb nav{inset:0 0 auto;padding-top:max(6px,env(safe-area-inset-top,0px));padding-bottom:6px;border-top:0;border-bottom:1px solid var(--navl)}body.nlb main{box-sizing:border-box;padding-top:var(--top)}body.nlb #v-today{padding-bottom:62px;min-height:566px}body.nlb.aion>main>div:not(#v-today):not(#msheets):not(#shade),body.nlb>main>div:not(#v-today):not(#msheets):not(#shade){padding-bottom:88px}body.nlb #aib{bottom:12px;width:48px;height:48px}body.nlb #msg{top:calc(var(--top) + 8px)}body.nlb .sheet{padding-bottom:74px}body.nlb #onb{padding-bottom:84px}
+@media(max-height:640px){body.nlb{--top:calc(55px + env(safe-area-inset-top,0px))}body.nlb nav{padding-top:max(2px,env(safe-area-inset-top,0px));padding-bottom:2px}body.nlb nav a{padding:3px 4px;line-height:1.3}body.nlb #v-today{min-height:488px}body.nlb #v-today header{padding-block:4px 0}body.nlb #deck{min-height:0;padding-block:2px}body.nlb .card .art{display:none}body.nlb .card .chips{margin-top:auto}body.nlb #act{height:50px}body.nlb #acts{padding-block:0 8px}body.nlb #dots .ar{min-height:28px}}
+:root{--opn:#1b6142;--opl:#3f9e6c;--opi:#b7f3cb}.card.opn{background:var(--opn);border-color:var(--opl);--card2:#2a7853;--soft:#cfeedd;--acc:var(--opi)}#dots button.o::before{background:#4fbf83}#week button.opn,.sheet #week button.opn{background:var(--opn);color:#eafff2}#week button.opn[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--ink)}
 #aichips{margin:0 0 14px}#aif{display:flex;gap:8px;align-items:flex-end;margin:0}#aif textarea{flex:1 1 auto;min-height:48px;max-height:150px;resize:none;background:var(--sh2);border-color:var(--shl)}#aif button{flex:none}#aie{color:var(--bad);margin:8px 0 0}#aie:empty{display:none}
 </style></head><body>
 <div id="on"><div id="onb"><h1 id="onh">جدولي الصحي</h1><p id="onl" role="status">جارٍ فتح سجلك…</p></div></div>
@@ -294,10 +296,13 @@ function options(){
 }
 // Age comes from the birth date when there is one, so it moves on by itself every birthday.
 const ageAt=(b,T=today())=>{if(!/^\d{4}-\d\d-\d\d$/.test(b||''))return NaN;const[y,m,d]=b.split('-').map(Number),[Y,M,D]=T.split('-').map(Number);return Y-y-(M<m||M===m&&D<d?1:0)};
-// The open day: one meal of the person's choosing on one day a week. That day's calories go up by about the daily deficit.
+// The open day: one meal, or every meal, of the person's choosing on one day a week. That day's calories go up by about the daily deficit.
 const openE=()=>{const d=PL.eff==='lose'?PL.tdee-PL.kcal:300;return Math.min(1000,Math.max(300,Math.round(d/50)*50))};
-// Each choice is kept with its first day, so changing it leaves the days already gone as they were.
-const openAt=k=>{const o=(P.ops||[]).filter(x=>x[0]<=k).at(-1);return!!PL&&!PL.soft&&!PL.kid&&k>=START&&o&&o[1]===dt(k).getDay()&&!(day(k).f?.[o[2]]?.i)?o[2]:''};
+// ops is a dated log, so a change never rewrites past days. openAt gives 'l', 'd', 'all' or ''.
+const openAt=k=>{const o=(P.ops||[]).filter(x=>x[0]<=k).at(-1);return!!PL&&!PL.soft&&!PL.kid&&k>=START&&o&&o[1]===dt(k).getDay()?o[2]:''};
+// The extra calories of one meal on that day: 0 when it is not open, or was changed to a usual meal.
+const opX=(k,m)=>{const o=openAt(k);if(!o||o!=='all'&&o!==m||rec(k,m).i)return 0;if(o!=='all')return openE();const a=MEALS.map(M1=>pick0(k,M1)[2]);return Math.max(10,Math.round(openE()*a[MEALS.findIndex(x=>x[0]===m)]/a.reduce((x,y)=>x+y)/10)*10)};
+const opSum=k=>openAt(k)?MEALS.reduce((a,[m])=>a+opX(k,m),0):0;
 function apply(p){
   if(ageAt(p.bd)>=13)p={...p,age:ageAt(p.bd)};
   P=p;PL=calc(p);START=p.start;GOAL=PL.goalKg;NEED=PL.need;TD=PL.td;options();for(const k in mixes)delete mixes[k];
@@ -436,20 +441,21 @@ function vary(k,A){
 }
 const pick0=(k,[m,,o])=>o[(mix(k)[MEALS.findIndex(x=>x[0]===m)]+(rec(k,m).i||0))%o.length];
 // On the open day, its meal is the person's own choice: the usual meal's calories plus the day's extra.
-const pickMeal=(k,M1)=>{const q=pick0(k,M1);if(openAt(k)!==M1[0])return q;const e=openE(),kc=q[2]+e;return['وجبة مفتوحة','على اختيارك',kc,q[3],'',q[5]+Math.round(e*.5/4),q[6]+Math.round(e*.4/9),'اليوم يومك المفتوح: هذه الوجبة على اختيارك من المنزل أو المطعم، بحدود '+nf(kc)+' سعرة، وباقي اليوم على الجدول. وإذا عرفت ما أكلت، سجّله من «وجبة أخرى».']};
+const pickMeal=(k,M1)=>{const q=pick0(k,M1),e=opX(k,M1[0]);if(!e)return q;const kc=q[2]+e;return['وجبة مفتوحة','على اختيارك',kc,q[3],'',q[5]+Math.round(e*.5/4),q[6]+Math.round(e*.4/9),(openAt(k)==='all'?'يومك المفتوح كامل: جميع الوجبات على اختيارك من المنزل أو المطعم، وهذه الوجبة بحدود '+nf(kc)+' سعرة.':'اليوم يومك المفتوح: هذه الوجبة على اختيارك من المنزل أو المطعم، بحدود '+nf(kc)+' سعرة، وباقي اليوم على الجدول.')+' وإذا عرفت ما أكلت، سجّله من «وجبة أخرى».']};
 const nf=n=>n.toLocaleString('en-US'),steps=ks=>ks.map(k=>day(k).s).filter(Number.isFinite),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 const sun=k=>add(k,-dt(k).getDay()),wkOf=s0=>Array.from({length:7},(_,i)=>add(s0,i));
 // The targets in force on a day: the current ones, or those kept from before a change.
-const tgAt=k=>(P.hist||[]).find(h=>k<h.to),needAt=k=>{const h=tgAt(k),n=h?[h.k,h.p,h.c,h.f]:NEED;if(!openAt(k))return n;const e=openE();return[[n[0][0]+e,n[0][1]+e],n[1],[n[2][0],n[2][1]+Math.round(e*.5/4)],[n[3][0],n[3][1]+Math.round(e*.4/9)]]};
+const tgAt=k=>(P.hist||[]).find(h=>k<h.to),needAt=k=>{const h=tgAt(k),n=h?[h.k,h.p,h.c,h.f]:NEED;const e=opSum(k);if(!e)return n;return[[n[0][0]+e,n[0][1]+e],n[1],[n[2][0],n[2][1]+Math.round(e*.5/4)],[n[3][0],n[3][1]+Math.round(e*.4/9)]]};
 function goal(k){const own=(tgAt(k)||{s:P.tg?.s}).s;if(own)return own;for(let i=1;i<=8;i++){const a=steps(wkOf(add(sun(k),-7*i)));if(a.length>=3)return Math.min(P.age>=65||PL.preg?8000:10000,Math.max(4000,Math.round((avg(a)+1000)/500)*500))}return 5000}
 const latin=v=>v.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).trim();
+const stD=()=>sel===START&&today()<START?today():sel;
 let stShown='';
 function drawSteps(){
-  const g=goal(sel),v=day(sel).s,a=steps(wkOf(sun(sel))),sig=sel+'|'+(v??'');
+  const D=stD(),g=goal(D),v=day(D).s,a=steps(wkOf(sun(D))),sig=D+'|'+(v??'');
   $('sgoal').textContent=(tgAt(sel)||{s:P.tg?.s}).s?'هدفك '+nf(g)+' خطوة باليوم، حسب اختيارك.':'هدف هالأسبوع '+nf(g)+' خطوة باليوم. يزيد 1,000 تقريباً فوق متوسط أسبوعك اللي قبل، ولين '+(P.age>=65||PL.preg?'8,000':'10,000')+' بس. أول محطة مهمة 7,000.';
-  $('sl').textContent='خطواتك يوم '+fmt(sel,{weekday:'long',day:'numeric',month:'long'});
-  if(stShown!==sig&&(document.activeElement!==$('st')||stShown.split('|')[0]!==sel)){$('st').value=v??'';stShown=sig}
-  $('st').disabled=$('ssave').disabled=!edit();
+  $('sl').textContent='خطواتك يوم '+fmt(D,{weekday:'long',day:'numeric',month:'long'});
+  if(stShown!==sig&&(document.activeElement!==$('st')||stShown.split('|')[0]!==D)){$('st').value=v??'';stShown=sig}
+  $('st').disabled=$('ssave').disabled=!ready||D>today();
   $('sinfo').textContent=a.length?'متوسط الأسبوع '+nf(Math.round(avg(a)))+'.':'';
 }
 // Coach chat: kept per day in m:[{r:'u'|'a',x}], so it survives reloads.
@@ -646,13 +652,13 @@ function drawNeed(){
   if(!fut&&miss)m+=' فيه أكل ما انحسب.';
   if(PL.soft){$('nstate').textContent=lg===5?'سجّلت كل وجباتك':'يومك';$('nstate').className=lg===5?'ok':'';m='سجّلت '+lg+' من 5 وجبات و'+hb+' من 5 عادات. كل على قد جوعك وشبعك.'}
   $('nmsg').textContent=m;
-  const sg=goal(sel),sv=day(sel).s,has=Number.isFinite(sv);
-  ring('s',nf(sv||0),'من '+nf(sg)+' خطوة',(sv||0)/sg);
+  const D=stD(),fs=D>today(),sg=goal(D),sv=day(D).s,has=Number.isFinite(sv);
+  ring('s',nf(sv||0),'من '+nf(sg)+' خطوة'+(D===sel?'':' اليوم'),(sv||0)/sg);
   $('rings').innerHTML=Object.entries(RC).map(([i,[R,c]])=>`<circle cx="50" cy="50" r="${R}" style="stroke:var(--track)"/>`+(arcs[i]>0?`<circle cx="50" cy="50" r="${R}" style="stroke:${c}" pathLength="100" stroke-dasharray="${arcs[i]} 200"/>`:'')).join('');
 
-  const sa=isT(day(sel).sa)?half(day(sel).sa).join(' '):'',up=fut?'':sa?'آخر تحديث '+sa:has?'':'تسجيل الخطوات';$('nu-s').textContent=sel===today()?up:'';$('ts-steps').textContent=has?nf(sv)+(sa?'، '+sa:''):'تسجيل الخطوات';
+  const sa=isT(day(D).sa)?half(day(D).sa).join(' '):'',up=fs?'':sa?'آخر تحديث '+sa:has?'':'تسجيل الخطوات';$('nu-s').textContent=D===today()?up:'';$('ts-steps').textContent=has?nf(sv)+(sa?'، '+sa:''):'تسجيل الخطوات';
   $('stime').textContent=(has?nf(sv)+' خطوة من '+nf(sg)+'. ':'')+(sa?'آخر تحديث '+sa+'.':has?'':'ما سجّلت خطوات هاليوم.');
-  $('nsmsg').textContent=fut?'':has?(sv>=sg?'قفلت هدف الخطوات.':'باقي '+nf(sg-sv)+' خطوة، تقريباً '+Math.max(1,Math.round((sg-sv)/100))+' دقيقة مشي.'):'اكتب خطواتك تحت، أو خلها توصل من جوالك.';
+  $('nsmsg').textContent=fs?'':has?(sv>=sg?'قفلت هدف الخطوات.':'باقي '+nf(sg-sv)+' خطوة، تقريباً '+Math.max(1,Math.round((sg-sv)/100))+' دقيقة مشي.'):'اكتب خطواتك تحت، أو خلها توصل من جوالك.';
   const ex=Array.isArray(day(sel).e)?day(sel).e:[];$('xlist').hidden=!ex.length;
   $('extras').replaceChildren(...ex.map((o,i)=>{const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('button');a.textContent=(isT(o.h)?half(o.h).join(' ')+'، ':'')+o.x+(PL.soft?'':Array.isArray(o.e)?'، '+o.e[0]+' سعرة':'، ما انحسبت');b.textContent='↩ تراجع';b.setAttribute('aria-label','تراجع عن '+o.x);b.disabled=!edit();b.onclick=()=>change(d=>{d.e=(d.e||[]).filter((_,j)=>j!==i)});l.append(a,b);return l}));
   $('snk').classList.toggle('off',!edit());$('xn').hidden=!ex.length;$('xn').textContent=ex.length;QUICK.forEach((_,i)=>$('u'+i).disabled=!edit());
@@ -807,14 +813,14 @@ function picker(id,box,onSave){
 function answer(q){
   const NEED=needAt(today()),T=today(),z=totals(T),f=focusRow(),n=f.i&&MEALS.find(m=>m[0]===f.i),mm=n&&pickMeal(T,n),s=PL.soft,gp=Math.max(0,Math.round(NEED[1][0]-z.t[1])),gk=Math.round((NEED[0][0]-z.t[0])/10)*10;
   if(T<START&&q<2)return'جدولك يبدأ '+fmt(START,{weekday:'long',day:'numeric',month:'long'})+'. لين ذاك اليوم جهّز المقاضي من «جدول الأسبوع».';
-  if(q===0){if(PL.kid)return'امش على خطة طبيبك، وسجّل أكلك هنا عشان تراجعونه سوا.';return(n?n[1]+': '+mm[0]+'.\n'+vis(mm[4])+'.':'خلصت وجبات اليوم. إذا جوعان، كل تصبيرة خفيفة فيها بروتين.')+(s||!z.n?'':gk>0?'\nباقي لك تقريباً '+nf(gk)+' سعرة'+(gp?' و'+gp+' جم بروتين':'')+'.':'\nوصلت هدف اليوم من السعرات، فكل على قد جوعك.')}
+  if(q===0){if(PL.kid)return'امش على خطة طبيبك، وسجّل أكلك هنا عشان تراجعونه سوا.';return(n?n[1]+': '+mm[0]+'.\n'+(mm[7]?'على اختيارك من المنزل أو المطعم، بحدود '+nf(mm[2])+' سعرة':vis(mm[4]))+'.':'خلصت وجبات اليوم. إذا جوعان، كل تصبيرة خفيفة فيها بروتين.')+(s||!z.n?'':gk>0?'\nباقي لك تقريباً '+nf(gk)+' سعرة'+(gp?' و'+gp+' جم بروتين':'')+'.':'\nوصلت هدف اليوم من السعرات، فكل على قد جوعك.')}
   if(q===1){const k=kindOf(T);return!train(T)?'اليوم ما فيه تمرين. امش 20 إلى 25 دقيقة على راحتك.':KN[k]+' اليوم:\n'+exs(T).map(m=>m.name+' '+m.reps).join('\n')+'\nسخّن 5 دقائق قبل.'}
   if(q===2)return'عادي، يوم واحد ما يخرّب أسبوع. لا تجوّع نفسك ولا تزيد رياضة عشان تعوّض. ارجع لجدولك من الوجبة الجاية، واشرب ماء، وامش 10 دقائق إذا قدرت.';
   if(q===3)return $('coach').textContent&&!PL.noW?$('coach').textContent:'أهم شي الاستمرار. هالأسبوع سجّلت أكلك في '+Array.from({length:7},(_,i)=>add(T,-i)).filter(k=>MEALS.some(m=>rec(k,m[0]).r!==undefined)).length+' أيام من 7. كمّل كذا.';
-  if(q===4)return PL.kid?'اختر من الأصناف اللي سمح لك فيها طبيبك، ولا تنتظر لين يشتد جوعك.':'كل، لا تطنّش الجوع. ابدأ بماء، وبعده تصبيرة فيها بروتين: '+pickMeal(T,MEALS[1])[0]+'. وإذا جوعك قوي أغلب الأيام، زد هالتصبيرة كل يوم.';
+  if(q===4)return PL.kid?'اختر من الأصناف اللي سمح لك فيها طبيبك، ولا تنتظر لين يشتد جوعك.':'كل، لا تطنّش الجوع. ابدأ بماء، وبعده تصبيرة فيها بروتين: '+pick0(T,MEALS[1])[0]+'. وإذا جوعك قوي أغلب الأيام، زد هالتصبيرة كل يوم.';
   if(q===5)return'خذها بهدوء: اترك التمرين القوي اليوم، وامش شوي إذا قدرت، ونم بدري. إذا عندك ألم في الصدر أو ضيق نفس شديد أو إغماء، اتصل بالإسعاف (997 في السعودية). وإذا التعب مستمر أيام، راجع طبيب.';
   if(q===6)return'ابدأ بالسلطة والبروتين المشوي، وخذ رز أو خبز بقد قبضتك، والصوص على جنب، والمشروب ماء أو دايت. وقف أول ما تشبع وخذ الباقي معك. ولا تروح ميت جوع.'+((P.no||[]).length||P.no2?' واسأل عن المكونات اللي ما تاكلها.':'');
-  return s?'خلك على أكل متوازن وعلى قد جوعك. أي أكلة تحبها لها مكان.':Number.isInteger(P.open)?'يومك المفتوح '+DN[P.open]+'، و'+(P.om==='d'?'العشاء':'الغداء')+' فيه على اختيارك من المنزل أو المطعم، بحدود '+nf(openE())+' سعرة زيادة عن وجبتك المعتادة. باقي اليوم على الجدول، وبدون تفويت وجبات قبلها. وتقدر تغيّر اليوم أو تلغيه من «الإعدادات».':'وجبة مفتوحة مرة أو مرتين بالأسبوع عادي، وجبة مو يوم كامل. وباقي اليوم امش على جدولك عادي، وبدون تفويت وجبات قبلها. وتقدر تحدد يوماً مفتوحاً من «الإعدادات».';
+  return s?'خلك على أكل متوازن وعلى قد جوعك. أي أكلة تحبها لها مكان.':Number.isInteger(P.open)?'يومك المفتوح '+DN[P.open]+(P.om==='all'?'، وجميع وجباته على اختيارك من المنزل أو المطعم. سعرات ذلك اليوم أعلى من المعتاد بحدود '+nf(openE())+' سعرة، ووزّعها على وجباتك بدون تفويت وجبة.':'، و'+OMN[P.om]+' فيه على اختيارك من المنزل أو المطعم، بحدود '+nf(openE())+' سعرة زيادة عن وجبتك المعتادة. باقي اليوم على الجدول، وبدون تفويت وجبات قبلها.')+' وتقدر تغيّره أو تلغيه من «الإعدادات».':'وجبة مفتوحة مرة أو مرتين بالأسبوع عادي. وباقي اليوم امش على جدولك عادي، وبدون تفويت وجبات قبلها. وتقدر تحدد يوماً مفتوحاً من «الإعدادات».';
 }
 function aiUI(){const a=!!sample;$('cf').hidden=!a;$('helt').textContent=a?'أخبرني بما أكلت أو كيف كان يومك، وأقترح عليك الخطوة التالية.':'اختر سؤالك، والإجابة من جدولك وسجلك.';document.querySelectorAll('.ai').forEach(e=>e.hidden=!a);$('ibbox').open=!a}
 const QUICK=[];
@@ -847,7 +853,7 @@ $('act').onclick=()=>{
   rec(sel,cur).r===undefined?yes(cur):undo(cur)};
 function drawAct(){
   const b=$('act'),e=edit(),isM=!'wz'.includes(cur),lg=isM&&rec(sel,cur).r!==undefined,sl=on(sel,'sleep');
-  ORDER.forEach(i=>{$('ca-'+i).classList.toggle('on',i===cur);const d=$('dt-'+i);i===cur?d.setAttribute('aria-current','true'):d.removeAttribute('aria-current');d.className=$('ca-'+i).classList.contains('ok')?'k':''});
+  ORDER.forEach(i=>{$('ca-'+i).classList.toggle('on',i===cur);const d=$('dt-'+i);i===cur?d.setAttribute('aria-current','true'):d.removeAttribute('aria-current');d.className=$('ca-'+i).classList.contains('ok')?'k':$('ca-'+i).classList.contains('opn')?'o':''});
   b.textContent=cur==='w'?(resting(sel)?(!PL.kinds.length?'تسجيل الخطوات':e?'بدء تمرين اليوم':'يوم راحة'):'عرض التمرين'):cur==='z'?(sl?'↩ تراجع':'نمت 7 ساعات'):!e?'تغيير الوجبة':lg?'↩ تراجع':'✓ تم تناولها';
   b.classList.toggle('un',lg||cur==='z'&&sl);b.disabled=!ready||(cur==='z'&&!e)||(cur==='w'&&!e&&resting(sel));
   $('acam').classList.toggle('off',!isM||!e||!sample||PL.minor);if(isM)$('acam').htmlFor='mi-'+cur;
@@ -860,7 +866,7 @@ MEALS.forEach(M1=>{const m=M1[0];
   $('mn-'+m).onclick=$('ar-'+m).onclick=()=>{openSheet('m-'+m);picker[m]()};
   $('mx-'+m).onclick=()=>{if(!edit())return;formM=m;openSheet('m-'+m);picker[m]();$(sample&&!PL.soft?'mt-'+m:'pq-'+m).focus()};
   $('mz-'+m).onclick=()=>{const id=sel+m,b=before[id];if(!edit())return;delete before[id];if(b){mShown[m]='';if(b.r.p&&b.pic){pics[id]=b.pic;picCol?.doc(id).set({d:b.pic}).catch(()=>{})}else dropPic(id);meal(m,()=>b.r)}else undo(m);closeSheet()};
-  $('mc-'+m).onclick=()=>meal(m,o=>{o.i=(o.i||0)+1;return o});
+  $('mc-'+m).onclick=()=>meal(m,o=>{o.i=(o.i||0)+1;if(o.i%M1[2].length===0)delete o.i;return o});
   const keep=()=>{
     const x=$('mt-'+m).value.trim(),ph=photo[sel+m],k=sel;if(!x){$('mt-'+m).focus();return x}mShown[m]='';formM=sheet='';$('mt-'+m).blur();
     if(ph?.x){delete photo[sel+m];meal(m,o=>{delete o.v;delete o.k;delete o.e;if(!x){delete o.x;return o}o.x=x;o.n=pickMeal(sel,M1)[0];o.r=ph.ok?1:0;if(x===ph.x){o.v=ph.note;if(ph.e)o.e=ph.e}return o})}
@@ -909,7 +915,7 @@ function drawMeals(){
   MEALS.forEach(M1=>{const m=M1[0],o=rec(sel,m),[n,w,kc,pr,gr]=pickMeal(sel,M1),px=photo[sel+m]?.x,sig=sel+'|'+(px??o.x??''),t=$('mt-'+m),logged=o.r!==undefined,now=F.i===m;
     const kq=logged?eaten(o):plan(pickMeal(sel,M1)),fm=formM===m||!!px||(logged&&(o.r===0||!!o.x)),nm=logged&&o.x&&!px?o.x:o.r===0?'وجبة أخرى':o.n&&o.r===1?o.n:n;
     $('mn-'+m).textContent=nm;$('mt2-'+m).textContent=fm&&!logged?'':nm;$('mt2-'+m).hidden=fm&&!logged;$('tm-'+m).textContent=span(F.t[m]);
-    $('ca-'+m).classList.toggle('ok',logged);$('mj-'+m).textContent=logged?'':now?(F.open?'الآن':'التالية'):'';
+    $('ca-'+m).classList.toggle('ok',logged);$('ca-'+m).classList.toggle('opn',openAt(sel)==='all'||opX(sel,m)>0);$('mj-'+m).textContent=logged?'':now?(F.open?'الآن':'التالية'):'';
     const pc=photo[sel+m]?.pv||picOf(sel,m),pv=$('pv-'+m);pv.hidden=!pc;if(pc&&pv.getAttribute('src')!==pc)pv.src=pc;$('mz-'+m).hidden=!logged||!!photo[sel+m]?.wait;$('mz-'+m).disabled=!edit();
     const as=nm+'|'+gr+'|'+(o.r??'')+'|'+pc.length,A=$('ar-'+m);if(A.dataset.v!==as){A.dataset.v=as;if(pc){const g=document.createElement('img');g.src=pc;g.alt='';A.replaceChildren(g)}else A.innerHTML=o.r===0?plateArt(o.x||'',o.x||''):plateArt(nm,o.r===1&&(o.x||nm!==n)?nm:gr)}
     const ch=logged?(PL.soft?[['تسجّلت','صحة وعافية']]:kq?[[nf(kq[0]),'سعرة'],[kq[1]+' جم','بروتين'],[kq[2]+' جم','كارب'],[kq[3]+' جم','دهون']]:[[busyEst[sel+m]?'أحسبها…':'ما انحسبت','السعرات']]):pickMeal(sel,M1)[7]?[['حتى '+nf(kc),'سعرة'],['على اختيارك','المنزل أو المطعم']]:gr.split('، ').filter(Boolean).map(x=>{const q=/^(.*?) (\d+) (جم|مل)(?: \((.*)\))?/.exec(x),n=q[1].replace(' مصفّاة','');return[PL.hands?(q[4]||'شوي'):q[2]+' '+q[3],n]}),W=$('mw-'+m),cs=JSON.stringify(ch);
@@ -923,10 +929,10 @@ function drawMeals(){
     ['mx','mc','mt','ms'].forEach(q=>$(q+'-'+m).disabled=q==='mc'?!ready:!edit())});
   const zh=(1440-past(F.t,F.t.z[0]))/60,ml=mv(sel),wn=ml.filter(i=>on(sel,i)).length;
   const rd=resting(sel),sl=on(sel,'sleep'),zt=(Number.isInteger(zh)?zh:zh.toFixed(1));
-  ['z','w'].forEach(i=>{$('ca-'+i).lastChild.hidden=true;$('tm-'+i).textContent=span(F.t[i]);$('ca-'+i).classList.toggle('ok',i==='w'?ml.length>0&&wn===ml.length:sl);$('mj-'+i).textContent=F.i===i&&!(i==='z'&&sl)?(F.open?'الآن':'التالي'):''});
+  ['z','w'].forEach(i=>{$('ca-'+i).lastChild.hidden=true;$('tm-'+i).textContent=span(F.t[i]);$('ca-'+i).classList.toggle('opn',openAt(sel)==='all');$('ca-'+i).classList.toggle('ok',i==='w'?ml.length>0&&wn===ml.length:sl);$('mj-'+i).textContent=F.i===i&&!(i==='z'&&sl)?(F.open?'الآن':'التالي'):''});
   $('cn-w').textContent=rd?'المشي':'التمرين';$('mn-w').textContent=rd?'امش 20 إلى 25 دقيقة':kindOf(sel)==='cardio'?'كارديو '+exs(sel)[0].reps:'تمرين '+KN[kindOf(sel)]+(gym(sel)?' في النادي':' في المنزل');$('mn-z').textContent='نم 7 ساعات أو أكثر';
   const xs=exs(sel),wa=rd?'run':(xs.find(q=>!on(sel,q.id))||xs[xs.length-1]).fig,AW=$('ar-w');if(AW.dataset.v!==wa){AW.dataset.v=wa;const f=POSE[wa],g=f[f.length>2?2:1][1],y=TALL.includes(wa)?-32:-14;AW.innerHTML=`<svg viewBox="0 ${y} 150 ${112-y}" style="--ink:var(--art);--soft:var(--art2);--red:var(--rs)" aria-hidden="true">${floor}${g}</svg>`}if(!$('ar-z').firstChild)$('ar-z').innerHTML=MOON;
-  const cw=rd?[[nf(day(sel).s||0),'خطوة اليوم'],[nf(goal(sel)),'الهدف']]:kindOf(sel)==='cardio'?[[exs(sel)[0].reps,'المدة'],['تقدر تتكلم','السرعة']]:[[wn+' من '+ml.length,'تمارين'],['3 جولات','لكل تمرين'],['90 ثانية','راحة']],cz=[[zt+' ساعات','لين الإفطار'],['6 ساعات','بدون قهوة قبله']];
+  const cw=rd?[[nf(day(stD()).s||0),'خطوة اليوم'],[nf(goal(stD())),'الهدف']]:kindOf(sel)==='cardio'?[[exs(sel)[0].reps,'المدة'],['تقدر تتكلم','السرعة']]:[[wn+' من '+ml.length,'تمارين'],['3 جولات','لكل تمرين'],['90 ثانية','راحة']],cz=[[zt+' ساعات','لين الإفطار'],['6 ساعات','بدون قهوة قبله']];
   [['w',cw],['z',cz]].forEach(([i,c])=>{const W=$('mw-'+i),v=JSON.stringify(c);if(W.dataset.v!==v){W.dataset.v=v;W.innerHTML=c.map(([a,b])=>`<span><b>${a}</b>${b}</span>`).join('')}});
   document.querySelectorAll('.sheet').forEach(e=>e.hidden=e.id!=='sh-'+sheet);$('shade').hidden=!sheet;
   if(!cur&&ready&&deck.clientWidth)center(F.i||'b');drawAct();
@@ -1001,11 +1007,12 @@ function weekCanvas(s){
   // Table
   const dayW=136,cw=(W-80-dayW)/5,X0=W-40-dayW,top=258,rh=182;
   MEALS.forEach(([m,t],i)=>{const R=X0-i*cw;box(R-cw+6,206,cw-12,40,10,'#d3ebeb');T(t,R-cw/2,233,700,19,D,'center')});
-  ks.forEach((k,r)=>{const y=top+r*rh,tr=train(k),ms=MEALS.map(m=>pickMeal(k,m)),sum=j=>ms.reduce((a,q)=>a+q[j],0),wg=!PL.noW&&!PL.preg&&dt(k).getDay()===dt(START).getDay();
-    box(40,y,W-80,rh-10,14,r%2?'#f7fcfc':'#eef8f8');box(X0+4,y,dayW-4,rh-10,14,tr?'#D8F957':'#dcefef');const C=X0+4+(dayW-4)/2;
+  if(ks.some(k=>opSum(k))){box(X0+4,206,dayW-4,40,10,'#a4e6bd');T('الأخضر: مفتوح',X0+4+(dayW-4)/2,232,600,16,D,'center')}
+  ks.forEach((k,r)=>{const y=top+r*rh,oa=openAt(k)==='all',tr=train(k),ms=MEALS.map(m=>pickMeal(k,m)),sum=j=>ms.reduce((a,q)=>a+q[j],0),wg=!PL.noW&&!PL.preg&&dt(k).getDay()===dt(START).getDay();
+    box(40,y,W-80,rh-10,14,oa?'#a4e6bd':r%2?'#f7fcfc':'#eef8f8');box(X0+4,y,dayW-4,rh-10,14,oa?'#5fcb8c':tr?'#D8F957':'#dcefef');const C=X0+4+(dayW-4)/2;
     T(fmt(k,{weekday:'long'}),C,y+36,700,23,D,'center');T(fmt(k,{day:'numeric',month:'long'}),C,y+62,500,16,D,'center');
-    T(tr?KN[kindOf(k)]:PL.kinds.length?'راحة':'مشي',C,y+91,600,16,D,'center');if(!PL.soft){T(nf(sum(2))+' سعرة',C,y+(wg?115:122),500,15,D,'center');T(sum(3)+' جم بروتين',C,y+(wg?136:145),500,15,D,'center')}if(wg)T('قياس الوزن',C,y+160,700,16,D,'center');
-    ms.forEach((q,i)=>{const R=X0-i*cw-10,w=cw-20;let Y=y+29;F(600,16);for(const l of lines(q[0],w)){T(l,R,Y,600,16,D);Y+=22}Y+=1;F(400,14);const gl=(q[7]?['على اختيارك من المنزل أو المطعم']:vis(q[4]).split('، ').filter(Boolean)).flatMap(g=>lines(g,w)),lh=Math.min(19,(y+153-Y)/gl.length);for(const l of gl){T(l,R,Y,400,Math.min(14,lh-2),S);Y+=lh}weekCanvas.max=Math.max(weekCanvas.max||0,Y-y);if(!PL.soft)T(q[2]+' سعرة، '+q[3]+' بروتين',R,y+rh-22,600,13.5,'#24767b')})});
+    T(tr?KN[kindOf(k)]:oa?'يوم مفتوح':PL.kinds.length?'راحة':'مشي',C,y+91,600,16,D,'center');if(!PL.soft){T(nf(sum(2))+' سعرة',C,y+(wg?115:122),500,15,D,'center');T(sum(3)+' جم بروتين',C,y+(wg?136:145),500,15,D,'center')}if(wg)T('قياس الوزن',C,y+160,700,16,D,'center');
+    ms.forEach((q,i)=>{const R=X0-i*cw-10,w=cw-20,gr=oa||!!q[7],S=gr?'#1f4a3c':'#55696f';if(q[7]&&!oa)box(R+10-cw+4,y+4,cw-8,rh-18,12,'#a4e6bd');let Y=y+29;F(600,16);for(const l of lines(q[0],w)){T(l,R,Y,600,16,D);Y+=22}Y+=1;F(400,14);const gl=(q[7]?['على اختيارك من المنزل أو المطعم']:vis(q[4]).split('، ').filter(Boolean)).flatMap(g=>lines(g,w)),lh=Math.min(19,(y+153-Y)/gl.length);for(const l of gl){T(l,R,Y,400,Math.min(14,lh-2),S);Y+=lh}weekCanvas.max=Math.max(weekCanvas.max||0,Y-y);if(!PL.soft)T(q[2]+' سعرة، '+q[3]+' بروتين',R,y+rh-22,600,13.5,gr?'#0f5138':'#24767b')})});
   // Shopping, from the meals that can be made at home or bought at the baqala
   const got={};ks.forEach(k=>MEALS.forEach(m=>{const q=pickMeal(k,m);if(/المنزل|البقالة/.test(q[1]))q[4].split('، ').forEach(g=>{const b=BUY.find(b=>b[1].test(g));if(b)got[b[0]]=(got[b[0]]||0)+ +g.match(/\d+/)[0]/b[2]})}));
   const B=top+7*rh+4;if(Object.keys(got).length&&!PL.hands){box(40,B,W-80,136,14,'#eef8f8');T('مشتريات الأسبوع',W-66,B+38,700,21,D);
@@ -1028,7 +1035,7 @@ function drawNotes(){
 function draw(){
   drawNotes();
   const T=today(),s0=add(sel,-dt(sel).getDay()),wk=Array.from({length:7},(_,i)=>add(s0,i));
-  wk.forEach((k,i)=>{const b=$('d'+i),[n,,bar]=b.children;n.textContent=fmt(k,{weekday:'short'});b.children[1].textContent=dt(k).getDate();bar.firstChild.style.width=score(k)*100+'%';b.disabled=k>maxDay();b.setAttribute('aria-pressed',k===sel);b.setAttribute('aria-label',fmt(k,{weekday:'long',day:'numeric',month:'long'})+'، '+Math.round(score(k)*100)+'%');b.onclick=()=>{go(k);show('today')}});
+  wk.forEach((k,i)=>{const b=$('d'+i),[n,,bar]=b.children;n.textContent=fmt(k,{weekday:'short'});b.children[1].textContent=dt(k).getDate();bar.firstChild.style.width=score(k)*100+'%';b.disabled=k>maxDay();b.classList.toggle('opn',openAt(k)==='all');b.setAttribute('aria-pressed',k===sel);b.setAttribute('aria-label',(openAt(k)==='all'?'يوم مفتوح، ':'')+fmt(k,{weekday:'long',day:'numeric',month:'long'})+'، '+Math.round(score(k)*100)+'%');b.onclick=()=>{go(k);show('today')}});
   const Hm=home();$('next').disabled=add(s0,7)>maxDay();$('go0').hidden=sel===Hm;$('go0').textContent=T<START?'أول يوم':'اليوم';$('go1').hidden=T<START||sel===add(T,1);
   $('sum').textContent='هالأسبوع: '+(PL.kinds.length?'تمرين '+wk.filter(done).length+' من '+P.days.length+'، ':'')+'مشي '+wk.filter(k=>on(k,'walk')).length+' من 7';
   $('dayname').textContent=(T<START&&sel===START?'تبدأ ':sel===add(T,1)?'غداً، ':'')+fmt(sel,{weekday:'long',day:'numeric',month:'long'});
@@ -1070,7 +1077,7 @@ $('wf').onsubmit=e=>{e.preventDefault();const s=$('kg').value.replace(/[٠-٩]/g
   $('err').textContent='';shown='';$('kg').blur();change(n=>{n.kg=v})};
 $('sf').onsubmit=e=>{e.preventDefault();const t=latin($('st').value).replace(/[,،٬\s]/g,'');
   if(t!==''&&(!/^\d+$/.test(t)||+t>100000)){$('serr').textContent='اكتب عدد الخطوات، مثل 5400';return}
-  $('serr').textContent='';stShown='';$('st').blur();change(n=>{if(t===''){delete n.s;delete n.sa}else{n.s=+t;if(sel===today())n.sa=clock();else delete n.sa}})};
+  $('serr').textContent='';stShown='';$('st').blur();change(n=>{if(t===''){delete n.s;delete n.sa}else{n.s=+t;if(stD()===today())n.sa=clock();else delete n.sa}},stD())};
 $('chips').innerHTML=CHIPS.map((c,i)=>`<button type="button" id="q${i}">${c}</button>`).join('');
 CHIPS.forEach((c,i)=>$('q'+i).onclick=()=>send(c));
 $('cf').onsubmit=e=>{e.preventDefault();const x=$('ask').value;if(!x.trim()||$('send').disabled)return;$('ask').value='';send(x)};
@@ -1156,14 +1163,15 @@ const SCR=[
 {t:'أطعمة لا تتناولها',h:()=>`<p class="note">بسبب حساسية أو عدم رغبة. لن تظهر في جدولك.</p>`+ob('no',[['e','بيض'],['d','حليب ومشتقاته'],['f','سمك وتونة'],['m','دجاج ولحم'],['l','فول وعدس وحمص'],['g','خبز وقمح'],['n','مكسرات']],1)+fi('no2','أصناف أخرى','','maxlength="120" placeholder="مثل: موز، رز"')+`<p class="note">عندك حساسية؟ تأكد من المكونات بنفسك دايم، لأن أكل المطاعم يختلف.</p>`,e:()=>''},
 {t:'المواعيد اليومية',h:()=>`<div class="two">${fi('wake','الاستيقاظ','','type="time"')}${fi('sleep','النوم','','type="time"')}</div><h3>هل لديك عمل أو دراسة؟</h3>`+ob('work',[[1,'نعم'],[0,'لا']])+(DR.work===1?`<div class="two">${fi('wf','من','','type="time"')}${fi('wt','إلى','','type="time"')}</div>`:'')+`<h3>مستوى الحركة اليومي</h3>`+ob('act',[[0,'جلوس معظم اليوم'],[1,'وقوف وحركة'],[2,'عمل بدني شاق']]),e:()=>{const T=v=>/^([01]\d|2[0-3]):[0-5]\d/.test(v||'');if(!T(DR.wake)||!T(DR.sleep))return'حدد متى تصحى ومتى تنام.';const a=(toMin(DR.sleep)-toMin(DR.wake)+1440)%1440;if(a<600||a>1260)return'راجع وقت الصحيان والنوم. تأكد من ص و م.';if(DR.work===undefined)return'عندك دوام أو لا؟';if(DR.work===1&&(!T(DR.wf)||!T(DR.wt)))return'حدد وقت الدوام.';return DR.act===undefined?'اختر حركتك في يومك.':''}},
 {t:'التمرين',skip:()=>calc({...clean(),types:['body'],gym:0}).walk,h:()=>`<h3>نوع التمرين</h3><p class="note">اختر نوعاً أو أكثر، ويمكنك التغيير لاحقاً.</p>`+ob('types',[['iron','حديد','أجهزة أو دمبل'],['body','وزن الجسم','بدون معدات'],['cardio','كارديو','سير، دراجة، سباحة'],['walk','المشي فقط','يكفي للبداية']],1)+(only()?'':`<h3>مكان التمرين</h3>`+ob('gym',[[1,'في النادي'],[2,'المنزل مع دمبل'],[0,'المنزل دون معدات']])+`<h3>المستوى</h3>`+ob('lvl',[[0,'مبتدئ أو عائد بعد انقطاع'],[1,'أتمرن بانتظام']])+`<h3>أيام التمرين</h3><p class="note">من يومين إلى 5 أيام.${(DR.types||[]).filter(x=>x!=='walk').length>1?' أنواعك تتبادل على الأيام.':''}</p>`+ob('days',DN.map((d,i)=>[i,d]),1)),e:()=>{if(!(DR.types||[]).length)return'اختر نوع واحد على الأقل. المشي يكفي.';if(only())return'';if(DR.gym===undefined)return'حدد مكان التمرين.';if(DR.types.includes('iron')&&DR.gym===0)return'الحديد يحتاج نادي أو دمبل. اختر «وزن الجسم» بداله.';if(DR.lvl===undefined)return'اختر مستواك.';const n=(DR.days||[]).length;return n<2||n>5?'اختر من يومين إلى 5 أيام.':''}},
-{t:'اليوم المفتوح',skip:()=>softDR(),h:()=>`<p class="note">يوم في الأسبوع تكون فيه وجبة واحدة على اختيارك من المنزل أو المطعم، وسعرات ذلك اليوم أعلى. وباقي الأسبوع على الجدول.</p><h3>هل تريد يوماً مفتوحاً؟</h3>`+ob('opn',[[1,'نعم'],[0,'لا']])+(DR.opn===1?`<h3>أي يوم؟</h3>`+ob('open',DN.map((d,i)=>[i,d]))+`<h3>الوجبة المفتوحة</h3>`+ob('om',[['l','الغداء'],['d','العشاء']]):''),e:()=>DR.opn===undefined?'اختر نعم أو لا.':DR.opn===1&&!Number.isInteger(DR.open)?'اختر اليوم المفتوح.':DR.opn===1&&!DR.om?'اختر الوجبة المفتوحة.':''},
+{t:'اليوم المفتوح',skip:()=>softDR(),h:()=>`<p class="note">يوم في الأسبوع تكون فيه وجبة واحدة أو جميع الوجبات على اختيارك من المنزل أو المطعم. سعرات ذلك اليوم أعلى من المعتاد، وهي نفسها في الخيارين، وباقي الأسبوع على الجدول. يظهر المفتوح باللون الأخضر.</p><h3>هل تريد يوماً مفتوحاً؟</h3>`+ob('opn',[[1,'نعم'],[0,'لا']])+(DR.opn===1?`<h3>أي يوم؟</h3>`+ob('open',DN.map((d,i)=>[i,d]))+`<h3>ما المفتوح في هذا اليوم؟</h3>`+ob('om',[['l','الغداء'],['d','العشاء'],['all','اليوم كامل','جميع الوجبات على اختيارك']]):''),e:()=>DR.opn===undefined?'اختر نعم أو لا.':DR.opn===1&&!Number.isInteger(DR.open)?'اختر اليوم المفتوح.':DR.opn===1&&!DR.om?'اختر الغداء أو العشاء أو اليوم كامل.':''},
 {t:'تاريخ البدء',skip:()=>editing&&P.start<=today(),h:()=>{const T=today(),su=add(T,(7-dt(T).getDay())%7||7),l=[[T,'اليوم'],[add(T,1),'غداً'],[su,'الأحد القادم'],[add(T,7),'بعد أسبوع']].filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);return ob('start',l.map(([k,t])=>[k,t,fmt(k,{weekday:'long',day:'numeric',month:'long'})]))+fi('start','أو تاريخ آخر','',`type="date" min="${T}" max="${add(T,90)}"`)+`<p class="note">يظهر جدول أسبوعك الأول الآن، ويبدأ من التاريخ الذي تختاره.</p>`},e:()=>/^\d{4}-\d\d-\d\d$/.test(DR.start||'')&&DR.start>=today()&&DR.start<=add(today(),90)?'':'اختر تاريخ من اليوم لين 3 شهور قدام.'}];
 const only=()=>!(DR.types||[]).some(x=>x!=='walk');
 const needDoc=()=>(DR.cond||[]).some(x=>['dm','heart','kid','other'].includes(x));
 const dAge=()=>DR.bd?ageAt(DR.bd):nn(DR.age),softDR=()=>dAge()<18||(DR.cond||[]).some(x=>['preg','bf','ed','kid'].includes(x)&&(DR.sex==='f'||x!=='preg'&&x!=='bf'));
+const OMN={l:'الغداء',d:'العشاء',all:'اليوم كامل'};
 function clean(){
   const T=today(),d=DR,c=(d.cond||[]).filter(x=>d.sex==='f'||x!=='preg'&&x!=='bf'),p={sex:d.sex,age:Math.round(dAge()),cm:Math.round(nn(d.cm)),kg:Math.round(nn(d.kg)*10)/10,goal:softDR()?'keep':d.goal||'keep',cond:c,inj:d.inj||[],no:d.no||[],no2:String(d.no2||'').trim().slice(0,120),wake:(d.wake||'07:00').slice(0,5),sleep:(d.sleep||'23:30').slice(0,5),work:d.work||0,act:d.act||0,gym:d.gym||0,types:d.types?.length?d.types:['walk'],lvl:d.lvl||0,days:(d.days?.length?d.days:[0,2,4]).map(Number).sort(),start:d.start||T};
-  if(/^\d{4}-\d\d-\d\d$/.test(d.bd||''))p.bd=d.bd;if(!softDR()&&d.opn===1&&Number.isInteger(d.open)){p.open=d.open;p.om=d.om==='d'?'d':'l'}if(needDoc()&&d.doc!==undefined)p.doc=d.doc;if(p.work){p.wf=(d.wf||'').slice(0,5);p.wt=(d.wt||'').slice(0,5)}
+  if(/^\d{4}-\d\d-\d\d$/.test(d.bd||''))p.bd=d.bd;if(!softDR()&&d.opn===1&&Number.isInteger(d.open)){p.open=d.open;p.om=OMN[d.om]?d.om:'l'}if(needDoc()&&d.doc!==undefined)p.doc=d.doc;if(p.work){p.wf=(d.wf||'').slice(0,5);p.wt=(d.wt||'').slice(0,5)}
   const t=nn(d.to);if(p.goal!=='keep'&&Number.isFinite(t))p.to=t;return p;
 }
 function signup(ed,at,o){editing=!!ed;one=!!(ed&&o);DR=ed?JSON.parse(JSON.stringify(P)):DR||{};if(ed)DR.opn=Number.isInteger(DR.open)?1:0;if(!DR.wake){DR.wake='07:00';DR.sleep='23:30'}if(!DR.days)DR.days=[0,2,4];if(!DR.start)DR.start=today();if(ed)stp=at||0;closeSheet();$('on').hidden=false;screen()}
@@ -1209,7 +1217,7 @@ async function result(bad,was){
 $('tgo').onclick=openTargets;$('ed').onclick=()=>signup(true);
 // Settings: every answer on its own row, each opening only its own question.
 const CN={preg:'حامل',bf:'مرضعة',dm:'سكري',heart:'قلب أو ضغط',kid:'مرض كلى',ed:'اضطراب أكل',other:'مرض آخر أو أدوية دائمة'},IN={knee:'الركبة',back:'الظهر',sh:'الكتف',wr:'الرسغ'},NO={e:'بيض',d:'حليب ومشتقاته',f:'سمك وتونة',m:'دجاج ولحم',l:'بقوليات',g:'خبز وقمح',n:'مكسرات'},TY={iron:'حديد',body:'وزن الجسم',cardio:'كارديو',walk:'مشي فقط'};
-const SETV=[()=>P.sex==='f'?'امرأة':'رجل',()=>[P.age+' سنة',P.cm+' سم',P.kg+' كيلو'].join('، '),()=>[...(P.cond||[]).map(x=>CN[x]),...(P.inj||[]).map(x=>'إصابة '+IN[x])].filter(Boolean).join('، ')||'لا يوجد',()=>({lose:'إنقاص الوزن',keep:'تثبيت الوزن',gain:'زيادة العضل'}[P.goal]||'')+(P.to&&P.goal!=='keep'?' إلى '+P.to+' كيلو':''),()=>[...(P.no||[]).map(x=>NO[x]),P.no2].filter(Boolean).join('، ')||'لا يوجد',()=>'الاستيقاظ '+P.wake+'، النوم '+P.sleep+(P.work?'، الدوام '+P.wf+' إلى '+P.wt:''),()=>(P.types||[]).map(x=>TY[x]).join('، ')+(PL.kinds.length?': '+P.days.map(d=>DN[d]).join('، '):''),()=>Number.isInteger(P.open)?DN[P.open]+'، '+(P.om==='d'?'العشاء':'الغداء'):'لا يوجد',()=>fmt(P.start,{weekday:'long',day:'numeric',month:'long'})];
+const SETV=[()=>P.sex==='f'?'امرأة':'رجل',()=>[P.age+' سنة',P.cm+' سم',P.kg+' كيلو'].join('، '),()=>[...(P.cond||[]).map(x=>CN[x]),...(P.inj||[]).map(x=>'إصابة '+IN[x])].filter(Boolean).join('، ')||'لا يوجد',()=>({lose:'إنقاص الوزن',keep:'تثبيت الوزن',gain:'زيادة العضل'}[P.goal]||'')+(P.to&&P.goal!=='keep'?' إلى '+P.to+' كيلو':''),()=>[...(P.no||[]).map(x=>NO[x]),P.no2].filter(Boolean).join('، ')||'لا يوجد',()=>'الاستيقاظ '+P.wake+'، النوم '+P.sleep+(P.work?'، الدوام '+P.wf+' إلى '+P.wt:''),()=>(P.types||[]).map(x=>TY[x]).join('، ')+(PL.kinds.length?': '+P.days.map(d=>DN[d]).join('، '):''),()=>Number.isInteger(P.open)?DN[P.open]+'، '+OMN[P.om]:'لا يوجد',()=>fmt(P.start,{weekday:'long',day:'numeric',month:'long'})];
 function drawSet(){
   if(!P||!$('setl'))return;const keep=DR;DR={...JSON.parse(JSON.stringify(P)),opn:Number.isInteger(P.open)?1:0};editing=true;
   const rows=SCR.map((S,i)=>[S,i]).filter(([S,i])=>!S.skip?.());DR=keep;editing=false;
@@ -1222,7 +1230,7 @@ $('rs').onclick=async()=>{
   let o=null;const t=$('bkt').value.trim();try{o=/[<>]/.test(t)?null:JSON.parse(t)}catch(e){}
   const p=o?.profile,T=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v),A=v=>v===undefined||Array.isArray(v);
   if(!p||!['m','f'].includes(p.sex)||!['lose','keep','gain'].includes(p.goal)||!(p.age>=13&&p.age<=100)||!(p.cm>=120&&p.cm<=230)||!(p.kg>=30&&p.kg<=250)||!T(p.wake)||!T(p.sleep)||!/^\d{4}-\d\d-\d\d$/.test(p.start)||!Array.isArray(p.days)||![p.cond,p.inj,p.no,p.types].every(A)||typeof o.days!=='object'||!o.days){$('bkm').textContent='النص مو نسخة احتياطية صحيحة. الصق النص كامل مثل ما نسخته.';return}
-  if(!(ageAt(p.bd)>=13))delete p.bd;if(!Array.isArray(p.ops)||p.ops.some(x=>!Array.isArray(x)||!/^\d{4}-\d\d-\d\d$/.test(x[0])||x[1]!==null&&!(Number.isInteger(x[1])&&x[1]>=0&&x[1]<=6)||!['l','d',''].includes(x[2])))delete p.ops;{const l=p.ops?.at(-1);if(l&&l[1]!==null){p.open=l[1];p.om=l[2]}else{delete p.open;delete p.om}}
+  if(!(ageAt(p.bd)>=13))delete p.bd;if(!Array.isArray(p.ops)||p.ops.some(x=>!Array.isArray(x)||!/^\d{4}-\d\d-\d\d$/.test(x[0])||x[1]!==null&&!(Number.isInteger(x[1])&&x[1]>=0&&x[1]<=6)||!['l','d','all',''].includes(x[2])))delete p.ops;{const l=p.ops?.at(-1);if(l&&l[1]!==null){p.open=l[1];p.om=l[2]}else{delete p.open;delete p.om}}
   if(p.tg&&(typeof p.tg!=='object'||Object.values(p.tg).some(v=>!Number.isFinite(v))))delete p.tg;if(!Array.isArray(p.hist)||p.hist.some(h=>!h||!/^\d{4}-\d\d-\d\d$/.test(h.to)||!['k','p','c','f'].every(x=>Array.isArray(h[x])&&h[x].length===2&&h[x].every(Number.isFinite))))delete p.hist;$('bkm').textContent='أاستعادة النسخة…';apply(p);
   try{await saveP(p);for(const k in o.days)if(/^\d{4}-\d\d-\d\d$/.test(k)&&o.days[k]&&typeof o.days[k]==='object'){days[k]=o.days[k];await store(k,days[k])}$('bkm').textContent='رجعت النسخة.';$('bkt').value=''}catch(e){$('bkm').textContent='ما انحفظ كل شي. تأكد من النت وجرّب مرة ثانية.'}
   sel=home();cur='';draw()};
@@ -1254,7 +1262,7 @@ function fromLink(){
   try{history.replaceState(null,'','#today')}catch(e){}show('today');
   if(!n||n>100000){say(q==='0'?'وصل من الاختصار صفر خطوات. اسمح له يقرأ الخطوات من «صحتي».':'الاختصار فتح الصفحة بدون رقم خطوات. راجع آخر خطوة فيه.',9000);return}
   if(n!==was)for(let i=1;i<=7;i++)if(day(add(T,-i)).s===n){say('وصل نفس رقم يوم سابق ('+nf(n)+')، فما حسبته لليوم.',7000);return}
-  sel=home();say(n<was?'وصل '+nf(n)+'، وهو أقل من المسجل، فخليت '+nf(was)+'.':'وصلت خطواتك: '+nf(n),5000);
+  sel=home();say(n<was?'وصل '+nf(n)+'، وهو أقل من المسجل، فخليت '+nf(was)+'.':'تم تسجيل خطواتك: '+nf(n),5000);
   change(d=>{d.s=Math.max(n,was);d.sa=clock()},T);
 }
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v))show(v);else fromLink()});
@@ -1349,6 +1357,7 @@ const aiDev=()=>/iPhone|iPad/.test(navigator.userAgent)?'iphone':/Android/.test(
 // Above the bottom bar, and on «اليوم» above the meal buttons too.
 function aiPlace(){
   const b=$('aib');if(!b)return;const h=!HELP.on||!$('on').hidden;if(b.hidden!==h)b.hidden=h;document.body.classList.toggle('aion',!h);if(h)return;
+  if(document.body.classList.contains('nlb')){b.style.bottom='';return}
   let top=document.querySelector('nav')?.getBoundingClientRect().top||innerHeight;
   const a=$('act');let gap=12;if(a&&a.offsetParent){const r=a.getBoundingClientRect();if(r.height&&r.top<top){top=r.top;gap=8}}
   b.style.bottom=Math.max(12,innerHeight-top+gap)+'px';
@@ -1380,7 +1389,7 @@ function helpUI(){
   aiPlace();
 }
 // Netlify's free plan shows a «Powered by Netlify» badge at the bottom right that can't be turned off.
-// While it is on the page, the bottom bar and the panels leave room under them, so it never covers a button.
-(()=>{const f=()=>{document.body.classList.toggle('nlb',!!document.getElementById('nl-badge-frame'));aiPlace()};new MutationObserver(f).observe(document.body,{childList:true});f()})();
+// While it is on the page, the sections move to a bar at the top, and the badge shares the bottom edge with the assistant only.
+(()=>{const f=()=>{document.body.classList.toggle('nlb',!!document.querySelector('#nl-badge-frame,script[src*="/.netlify/scripts/hud"][data-account-tier="free"]'));aiPlace()};new MutationObserver(f).observe(document.body,{childList:true});f()})();
 }
 </script></body></html>
