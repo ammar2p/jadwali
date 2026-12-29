@@ -53,5 +53,8 @@ export function open(){
     newPass:async p=>{await call('/user',json('PUT',{password:p},await token()));known=undefined;tell()},
     out:async()=>{for(let i=0;busy&&i<40;i++)await nap(200);if(busy)throw err('pending');const t=ses?.t;keep(null);if(t)fetch(I+'/logout',{method:'POST',headers:{authorization:'Bearer '+t}}).catch(()=>{});tell()},
     check:async p=>{const id=ses.id;await take(await call('/token',pw(ses.email,p)));if(ses.id!==id)throw err('wrong')},
-    remove:async()=>{await api('DELETE','?id=account');keep(null);tell()}};
+    remove:async()=>{await api('DELETE','?id=account');keep(null);tell()},
+    // A question for the help assistant. The answer comes back as text.
+    help:async b=>{for(let i=0;;i++){const t=await token(i>0);let r;try{r=await fetch('/api/help',{method:'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:JSON.stringify(b)})}catch(e){throw err('net')}
+      if(r.status===401&&!i)continue;const j=await r.json().catch(()=>({}));if(!r.ok)throw err(j.error||'x'+r.status);return j}}};
 }
